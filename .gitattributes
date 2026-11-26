@@ -1,3 +1,9 @@
 # Evidence fixtures are raw byte inputs; preserve CRLF/LF and source hashes.
 /evals/enterprise-eval-v2/knowledge-runner-v1/*.txt -text
 /examples/synthetic/knowledge-v2/ingest/*.txt -text
+/docs/phases/engineering-20261122-public-corpus/package-check.json -text
+/docs/phases/engineering-20261122-public-corpus/report-page-observation.json -text
+/docs/phases/engineering-20261122-public-corpus/report.md -text
+/evals/safety-knowledge-v2/public-pilot/manifest.json -text
+/evals/enterprise-eval-v2/scenarios-v2/catalog.json -text
+/docs/phases/engineering-20261125-licensed-corpus/http-observations.json -text
