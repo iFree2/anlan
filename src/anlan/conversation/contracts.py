@@ -100,6 +100,7 @@ class FrozenQueryFollowUp(StrictModel):
 
 class IntentProposal(StrictModel):
     intent: IntentKind
+    task_hint: str | None = Field(default=None, max_length=100)
     fields: dict[FieldName, Text] = Field(default_factory=dict, max_length=4)
     requires_confirmation: bool = False
     target_task_id: NonEmpty | None = None

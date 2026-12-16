@@ -209,7 +209,7 @@ async def test_live_classifier_owns_version_when_provider_omits_or_blanks_it(pro
             ModelConfig(api_key="test"), client, FakeLedger()
         ).classify(context("你好"), run_id="message-version")
 
-    assert proposal.classifier_version == "conversation-intent-v2"
+    assert proposal.classifier_version == "conversation-intent-v3"
 
 
 @pytest.mark.parametrize(
@@ -291,7 +291,7 @@ async def test_context_is_bounded_to_twelve_visible_messages_and_sixteen_kib():
             ModelConfig(api_key="test"), client, FakeLedger()
         ).classify(bounded, run_id="message-bounded")
 
-    assert proposal.classifier_version == "conversation-intent-v2"
+    assert proposal.classifier_version == "conversation-intent-v3"
     prompt_context = json.loads(requests[0]["messages"][1]["content"])
     assert len(prompt_context["messages"]) <= 12
     assert len(requests[0]["messages"][1]["content"].encode()) <= 16 * 1024

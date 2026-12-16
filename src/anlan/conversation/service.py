@@ -2,6 +2,13 @@
 
 import re
 
+from anlan.business_query.references import (
+    Reference,
+    identify,
+    named_write,
+    previous_choice,
+    session_order,
+)
 from anlan.common.errors import AccessDenied, InvalidTransition, TaskBusy
 from anlan.conversation.contracts import (
     BUSINESS_QUERY_INTENTS,
@@ -88,9 +95,16 @@ class ConversationService:
             context = self._context(raw, state, projection, collaboration_role=role)
             if route is None:
                 try:
-                    proposal = proposal_override or await models.classifier.classify(
-                        context, run_id=f"conversation:{reservation['message_id']}:classify"
-                    )
+                    choice = previous_choice(raw, text) if role and not proposal_override else None
+                    if choice:
+                        proposal = IntentProposal(
+                            intent="query_" + choice[0], target_task_id=choice[1],
+                            user_explanation="选择上轮查询候选",
+                            classifier_version="query-choice-v1")
+                    else:
+                        proposal = proposal_override or await models.classifier.classify(
+                            context, run_id=f"conversation:{reservation['message_id']}:classify"
+                        )
                     # A model may describe citations, but it can never select an adopted
                     # citation.  Only the dedicated deterministic HTTP route supplies the
                     # special classifier marker consumed by the collaboration adapter.
@@ -106,13 +120,23 @@ class ConversationService:
                         reservation["message_id"],
                         "classifier_failure",
                     )
-                proposal = self._constrain_proposal(state, text, proposal)
+                if not choice:
+                    proposal = self._constrain_proposal(state, text, proposal)
+                    if (role and not proposal_override and named_write(text)
+                            and proposal.intent not in BUSINESS_QUERY_INTENTS
+                            and proposal.intent not in {"switch_or_create_task",
+                                                        "reject_pending_intent"}
+                            and not _unsafe_write_text(text)):
+                        proposal = IntentProposal(
+                            intent="casual_chat", user_explanation="请先选择要修改的申请",
+                            classifier_version="named-write-v1")
                 if hasattr(self.workflow, 'constrain'):
                     proposal = self.workflow.constrain(identity, proposal)
                 try:
                     decision = decide(state, proposal)
                     if (decision.action is RouteAction.EXECUTE_BUSINESS_QUERY
-                            and proposal.query_write):
+                            and proposal.query_write and not proposal.task_hint
+                            and identify(text, proposal.target_task_id)[1] is None):
                         follow_up = await self._freeze_query_follow_up(
                             identity, conversation_id, reservation["message_id"], state, proposal)
                         decision = decision.model_copy(update={"query_follow_up": follow_up})
@@ -335,15 +359,26 @@ class ConversationService:
         elif action is RouteAction.EXECUTE_BUSINESS_QUERY:
             if self.business_queries is None or decision.query_type is None:
                 raise InvalidTransition("业务查询服务未配置")
+            options = {}
+            target = decision.target_task_id
+            if decision.query_type != "safety_knowledge" and hasattr(
+                    self.workflow, "application_index"):
+                if proposal.classifier_version == "query-choice-v1":
+                    reference = None if target else Reference()
+                else:
+                    target, reference = identify(reservation["text"], target, proposal.task_hint)
+                if reference is not None:
+                    options = {"reference": reference, "order": session_order(raw)}
             answer = await self.business_queries.answer(
                 identity, query_type=decision.query_type, question=reservation["text"],
-                active_task_id=raw["active_task_id"], explicit_task_id=decision.target_task_id,
-                source_message_id=message_id)
+                active_task_id=raw["active_task_id"], explicit_task_id=target,
+                source_message_id=message_id, **options)
             assistant = answer.text
             if hasattr(self.business_queries, "replay_reference"):
                 query_reference = self.business_queries.replay_reference(
                     answer, decision.query_type)
-            if decision.query_follow_up is not None and answer.outcome == "ok":
+            if (decision.query_follow_up is not None and answer.outcome == "ok"
+                    and not options and target in {None, raw["active_task_id"]}):
                 await self.store.set_pending_intent(
                     identity, conversation_id, message_id,
                     decision.query_follow_up.model_dump(mode="json"))
@@ -352,6 +387,9 @@ class ConversationService:
                   and hasattr(self.workflow, "role")
                   and self.workflow.role(identity) == "safety_manager"):
                 assistant += " 当前身份无权修改材料。"
+        elif action is RouteAction.REPLY_ONLY and proposal.classifier_version == "named-write-v1":
+            assistant = ("请先在“我的申请”中选择要操作的申请，或输入“切换到 <任务标识>”，"
+                         "再发起并确认修改。此次没有修改申请。")
         elif action is RouteAction.REPLY_ONLY:
             reply = await models.responder.respond(
                 self._context(raw, self._state(raw), projection,
@@ -512,11 +550,13 @@ class ConversationService:
         query_intent = _scripted_query_intent(text)
         if query_intent or proposal.intent in BUSINESS_QUERY_INTENTS:
             target = proposal.target_task_id
+            hint = proposal.task_hint
             return proposal.model_copy(update={
                 "intent": query_intent or proposal.intent, "fields": {},
                 "collaboration": None, "requires_confirmation": False,
                 "query_write": _scripted_query_write(text),
                 "target_task_id": target if target and target in text else None,
+                "task_hint": hint if hint and hint in text else None,
             })
         if (proposal.intent in {"task_input_candidate", "hot_work_candidate",
                                 "switch_or_create_task", "resume_task", "pause_task", "cancel_task",

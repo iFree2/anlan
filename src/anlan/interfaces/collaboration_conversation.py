@@ -34,6 +34,23 @@ class CollaborationConversationAdapter:
             raise InvalidTransition("申请版本暂不可查询")
         return result.projection.revision, shared["application"]["version"]
 
+    async def application_index(self, actor):
+        """Bounded, server-only index. Never send other task materials to the model."""
+        apps = (await self.service.list(actor))["items"]
+        items = []
+        async with self.service.service_context_factory() as workflow:
+            for app in apps[:20]:
+                async with workflow._registry.locked(actor, app.task_id, action="read") as record:
+                    current = await self.service.store.get(
+                        actor, self.role(actor), app.task_id, conn=workflow._registry.conn)
+                    material = (await workflow._snapshot(record)).values
+                    fields = Application.model_validate(material["fields"])
+                    items.append(dict(task_id=app.task_id, version=current.version,
+                                      revision=material["revision"],
+                                      location=fields.work_location_description,
+                                      object=fields.work_object_description))
+        return items, len(apps) > 20
+
     async def read(self, actor, task_id):
         if self.role(actor) is None:
             return await self.workflow.read(actor, task_id)

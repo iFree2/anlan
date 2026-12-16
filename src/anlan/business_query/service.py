@@ -13,6 +13,7 @@ from anlan.business_query.contracts import (
     QueryText,
     QueryType,
 )
+from anlan.business_query.references import Reference
 from anlan.common.errors import AccessDenied
 from anlan.knowledge.tool import UnavailableKnowledgeStore, query_knowledge
 from anlan.workflows.material_contracts import LABELS
@@ -38,12 +39,13 @@ class BusinessQueryService:
 
     async def answer(self, actor, *, query_type: QueryType, question: str,
                      active_task_id: str | None, explicit_task_id: str | None,
-                     source_message_id: str | None = None) -> QueryAnswer:
+                     source_message_id: str | None = None, reference: Reference | None = None,
+                     order=()) -> QueryAnswer:
         query_type = TypeAdapter(QueryType).validate_python(query_type)
         try:
             question = TypeAdapter(QueryText).validate_python(question)
             answer = await self._answer(
-                actor, query_type, question, active_task_id, explicit_task_id)
+                actor, query_type, question, active_task_id, explicit_task_id, reference, order)
         except Exception:
             await self._record(actor, query_type, source_message_id, QueryAnswer(
                 text="查询暂不可用。", outcome="error"))
@@ -65,10 +67,20 @@ class BusinessQueryService:
             application_version=bundle.application_version if bundle else None,
             citation_ids=[c.chunk_id for c in bundle.citations] if bundle else []))
 
-    async def _answer(self, actor, query_type, question, active_task_id, explicit_task_id):
+    async def _answer(self, actor, query_type, question, active_task_id, explicit_task_id,
+                      reference, order):
         if query_type == "safety_knowledge":
             return await self._answer_knowledge(actor, question)
         target = explicit_task_id or active_task_id
+        matched = None
+        if reference is not None:
+            items, truncated = await self.workflow.application_index(actor)
+            matches = reference.matches(items, order)
+            if len(matches) != 1 or (truncated and reference.ordinal is None):
+                return self._choices(matches if matches and not truncated else items,
+                                     truncated=truncated)
+            matched = matches[0]
+            target = matched["task_id"]
         if target is None:
             return await self._selection_answer(actor)
         for _ in range(2):
@@ -78,6 +90,9 @@ class BusinessQueryService:
                 bundle = self._application_evidence(query_type, projection)
             except (ValueError, KeyError, TypeError, AttributeError):
                 return QueryAnswer(text="当前申请数据暂不可查询，请刷新后重试。", outcome="error")
+            if matched and (bundle.material_revision, bundle.application_version) != (
+                    matched["revision"], matched["version"]):
+                return QueryAnswer(text="匹配的申请已变化，请重新查询。", outcome="error")
             if hasattr(self.workflow, "query_versions"):
                 current = await self.workflow.query_versions(actor, target)
                 if current != (bundle.material_revision, bundle.application_version):
@@ -164,6 +179,10 @@ class BusinessQueryService:
 
     async def _selection_answer(self, actor):
         items = await self.workflow.applications(actor)
+        return self._choices(items)
+
+    @staticmethod
+    def _choices(items, *, truncated=False):
         # Reapply the summary whitelist even to a custom adapter.
         summaries = [{k: v for k, v in item.items()
                       if k in {"task_id", "status", "version", "updated_at"}}
@@ -171,11 +190,20 @@ class BusinessQueryService:
         if not summaries:
             return QueryAnswer(text="暂无可查询申请。请通过现有入口创建或选择获授权的申请。",
                                outcome="unknown")
-        identifiers = "、".join(str(item["task_id"]) for item in summaries)
-        if len(identifiers.encode("utf-8")) > 7000:
-            identifiers = f"共 {len(summaries)} 项，详见候选申请列表"
-        return QueryAnswer(text=f"请选择要查询的申请：{identifiers}。查询不会自动绑定申请。",
-                           requires_selection=True, candidate_tasks=summaries,
+        lines = ["请选择要查询的申请，直接回复序号。查询不会切换当前任务。"]
+        if truncated:
+            lines.append("仅列出最近更新的 20 项，也可直接发送完整申请编号和问题。")
+        shown = []
+        for n, item in enumerate(items[:20], 1):
+            label = " / ".join(" ".join(item[k].split())[:20] for k in ("location", "object")
+                               if item.get(k))
+            line = f"{n}. {label}（{item['task_id']}）"
+            if len(("\n".join(lines) + line).encode("utf-8")) > 7400:
+                break
+            lines.append(line)
+            shown.append(summaries[n - 1])
+        return QueryAnswer(text="\n".join(lines),
+                           requires_selection=True, candidate_tasks=shown,
                            outcome="selection_required")
 
     def _application_evidence(self, query_type, projection):

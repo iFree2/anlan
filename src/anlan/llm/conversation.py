@@ -21,7 +21,7 @@ from anlan.llm.contracts import AnalysisFailure
 from anlan.llm.gateway import ModelGateway
 from anlan.workflows.material_contracts import FieldName, Text
 
-INTENT_PROMPT_VERSION = "conversation-intent-v2"
+INTENT_PROMPT_VERSION = "conversation-intent-v3"
 CHAT_PROMPT_VERSION = "conversation-chat-v2"
 _MAX_CONTEXT_BYTES = 16 * 1024
 _MAX_VISIBLE_MESSAGES = 12
@@ -46,6 +46,7 @@ class AssistantReply(StrictModel):
 
 class _ProviderIntentProposal(StrictModel):
     intent: IntentKind
+    task_hint: str | None = Field(default=None, max_length=100)
     fields: dict[FieldName, Text] = Field(default_factory=dict, max_length=4)
     requires_confirmation: bool = False
     target_task_id: NonEmpty | None = None
@@ -188,6 +189,7 @@ class DeepSeekIntentClassifier:
                 fields=candidate.fields,
                 requires_confirmation=candidate.requires_confirmation,
                 target_task_id=candidate.target_task_id,
+                task_hint=candidate.task_hint,
                 user_explanation=candidate.user_explanation,
                 classifier_version=INTENT_PROMPT_VERSION,
                 collaboration=candidate.collaboration,
@@ -220,6 +222,8 @@ class DeepSeekIntentClassifier:
                                 "query_application_details、query_process_guidance、"
                                 "query_safety_knowledge；查询只读，不携带 fields，不得编造证据、"
                                 "身份、版本或声称已修改。target_task_id 仅可来自用户原文同一标识。"
+                                "查询其他申请时，task_hint 仅摘录本轮原文中的作业位置、对象或简称，"
+                                "不要把简称当成编号。询问之前那项申请怎么样了属于申请状态查询。"
                                 "混合查询与明确写请求时以 query_* 为主，另用可空 query_write："
                                 "{intent,fields,collaboration} 表示独立待确认候选。"
                                 "query_write 不能携带身份、版本、request_id或采纳引用；"
@@ -485,6 +489,11 @@ def _scripted_query_write(text: str) -> QueryWriteCandidate | None:
 
 
 def _scripted_query_intent(text: str) -> str | None:
+    if re.search(r"什么状态|进度如何|进展如何|到哪一步|审核到哪", text) or (
+        re.search(r"申请|任务|之前|那[个份项]|罐区|车间|^[A-Za-z]", text)
+        and re.search(r"怎么样了|进度怎样|审核了吗|有进展吗|到哪了|的状态|的进度", text)
+    ):
+        return "query_application_status"
     if any(p in text for p in ("材料状态", "申请状态", "当前状态", "当前进度", "轮到谁")):
         return "query_application_status"
     if any(p in text for p in ("缺哪些", "作业对象是什么", "作业位置是什么",
