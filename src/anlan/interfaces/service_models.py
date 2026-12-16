@@ -3,6 +3,7 @@ from contextlib import asynccontextmanager
 
 import httpx
 
+from anlan.context.conversation_summary import DeepSeekHistorySummarizer
 from anlan.infrastructure.budget import CONVERSATION_WORK_PACKAGE, BudgetLedger
 from anlan.interfaces.runtime import postgres_service
 from anlan.llm.config import ModelConfig
@@ -66,6 +67,7 @@ class ServiceModels:
             return ConversationModelPair(
                 classifier=DeepSeekIntentClassifier(self.config, self.client, self.ledger),
                 responder=DeepSeekChatResponder(self.config, self.client, self.ledger),
+                summarizer=DeepSeekHistorySummarizer(self.config, self.client, self.ledger),
             )
         return ConversationModelPair(
             classifier=ScriptedConversationModel(),

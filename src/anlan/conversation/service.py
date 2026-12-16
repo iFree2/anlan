@@ -1,5 +1,6 @@
 """One-message conversation orchestration with durable recovery boundaries."""
 
+import json
 import re
 
 from anlan.business_query.references import (
@@ -10,6 +11,7 @@ from anlan.business_query.references import (
     session_order,
 )
 from anlan.common.errors import AccessDenied, InvalidTransition, TaskBusy
+from anlan.context.conversation_summary import compact_history
 from anlan.conversation.contracts import (
     BUSINESS_QUERY_INTENTS,
     COLLABORATION_INTENTS,
@@ -92,6 +94,13 @@ class ConversationService:
             projection = await self._task_projection(identity, raw)
             state = self._state(raw)
             role = self.workflow.role(identity) if hasattr(self.workflow, 'role') else None
+            context = self._context(raw, state, projection, collaboration_role=role)
+            overhead = len(json.dumps(context.model_dump(
+                mode="json", exclude={"messages", "history_summary"}), ensure_ascii=False).encode())
+            raw["_compaction"] = await compact_history(
+                raw, summarizer=getattr(models, "summarizer", None),
+                run_id=f"conversation:{reservation['message_id']}:summary",
+                context_overhead_bytes=overhead)
             context = self._context(raw, state, projection, collaboration_role=role)
             if route is None:
                 try:
@@ -216,6 +225,10 @@ class ConversationService:
                 return await self.store.fail_message(
                     identity, conversation_id, reservation["message_id"], category
                 )
+            compaction = raw["_compaction"]
+            if compaction["summary"] is not None:
+                result["context_summary"] = compaction["summary"].model_dump(mode="json")
+                result["context_compaction"] = compaction["report"]
             return await self.store.finish_message(
                 identity, conversation_id, reservation["message_id"], result
             )
@@ -527,9 +540,10 @@ class ConversationService:
 
     @staticmethod
     def _context(raw, state, projection, *, collaboration_role=None):
+        compaction = raw.get("_compaction")
+        visible = compaction["messages"] if compaction else raw["messages"]
         visible = [
-            item
-            for item in raw["messages"]
+            item for item in visible
             if item["role"] in {"user", "assistant", "system_event"}
         ][-12:]
         return ConversationContext(
@@ -541,6 +555,7 @@ class ConversationService:
             pending_intent=state.pending_intent,
             task_projection=projection,
             collaboration_role=collaboration_role or (projection or {}).get('collaboration_role'),
+            history_summary=compaction["summary"] if compaction else None,
         )
 
     @staticmethod
