@@ -1,0 +1,89 @@
+{
+  "date": "2026-12-16",
+  "service": "anlan2-console",
+  "source_commit": "0e563c8e9ec9978b5a051b21df1d85cc306c15fb",
+  "source_branch": "codex/conversation-summary-20261216",
+  "base": "/opt/anlan2/releases/task-references-20261216",
+  "release": "/opt/anlan2/releases/conversation-summary-20261216",
+  "status": "activated",
+  "wheel_sha256": "1ed8313437a1df6cc27e2c9ed8453b215d73ba51fb155170786e6549731ead1c",
+  "helper_sha256": "7238135826f344408e9747f09cc27a1624fb1e4ffe5fad8a9c64aaf1be297d2a",
+  "database_backup_sha256": "3e83bc2971ea58acd4361dc02de4623522c95be31827e20164c2aa357d70da42",
+  "configuration_backup_verified": true,
+  "migrations_unchanged": true,
+  "local": {
+    "release_passed": 134,
+    "original_worktree_regression_passed": 171,
+    "release_suite": [
+      "tests/test_conversation_summary.py",
+      "tests/test_conversation_model.py",
+      "tests/test_task_references.py",
+      "tests/test_business_query.py",
+      "tests/test_conversation_policy.py",
+      "tests/test_business_query_evaluation.py",
+      "tests/test_collaboration_conversation.py::test_mixed_query_material_and_collaboration_wait_for_confirmation",
+      "tests/test_collaboration_conversation.py::test_explicit_unbound_query_replay_reauthorizes_after_role_revocation",
+      "tests/test_collaboration_conversation.py::test_business_status_answers_are_private_and_authorized",
+      "tests/test_collaboration_conversation.py::test_unauthorized_queries_and_audit_failure_disclose_no_business_facts"
+    ],
+    "ruff": "passed",
+    "application_files_verified": 196,
+    "changed_application_files": 4,
+    "scope": "isolated PostgreSQL and scripted/mock provider validation; no real model request"
+  },
+  "online": {
+    "public_status": {
+      "/anlan/healthz": 200,
+      "/anlan/console": 200
+    },
+    "anonymous_info_status": 401,
+    "roles": [
+      {
+        "role": "legacy",
+        "model_mode": "deepseek_live"
+      },
+      {
+        "role": "applicant",
+        "model_mode": "deepseek_live"
+      },
+      {
+        "role": "safety_manager",
+        "model_mode": "deepseek_live"
+      }
+    ],
+    "query_acceptance": {
+      "saved_query_types": [
+        "application_details",
+        "application_status",
+        "process_guidance",
+        "safety_knowledge"
+      ],
+      "private_threads": 3,
+      "cross_role_denials": 6,
+      "existing_shared_task_reads": 2,
+      "owner_only_history_status": 404,
+      "zero_write": true
+    },
+    "existing_rows_preserved": true,
+    "business_state_unchanged": true,
+    "ledger_unchanged": true,
+    "new_model_requests": 0,
+    "summary_probe_before_and_after_activation": {
+      "trigger": true,
+      "source_checked": true,
+      "restore": true,
+      "current_input_intact": true,
+      "mocked_provider_audited": true,
+      "before_bytes": 48599,
+      "after_bytes": 7573,
+      "real_model_requests": 0,
+      "business_writes": 0
+    }
+  },
+  "limitations": [
+    "Extractive summary with ten excerpts and 6 KiB upper bound, not a complete record.",
+    "Finite selection can omit history. Originals retained, omitted fragments counted.",
+    "Provider protocol tested with mock HTTP. Semantic quality not evaluated against a real model.",
+    "Synthetic compression example is not a production savings guarantee."
+  ]
+}
