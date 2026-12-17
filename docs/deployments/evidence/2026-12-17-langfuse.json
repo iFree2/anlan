@@ -1,0 +1,91 @@
+{
+  "date": "2026-12-17",
+  "service": "anlan2-console",
+  "source_commit": "695880ee8a45c30210d7046325492fbfecc8d55b",
+  "initial_source_commit": "8f180524044046dc7c174b98c33ec1cc221b5f0d",
+  "source_branch": "codex/langfuse-20261217",
+  "release": "/opt/anlan2/releases/langfuse-20261217-r2",
+  "base": "/opt/anlan2/releases/langfuse-20261217",
+  "initial_base": "/opt/anlan2/releases/conversation-summary-20261216",
+  "status": "activated",
+  "wheel_sha256": "363adb4603d130cb8baba40f25089d231e756f7dcb8ff705bfe226cc01df94cb",
+  "initial_wheel_sha256": "7dcdcd0759ad8ac7cc00adbb350966ed727c3db3b9c95cb7449c0658b2c04d37",
+  "helper_sha256": "05fe889a2e9535b11a77ee882266e6751975dd9c2271743971fb8f6ece03127d",
+  "initial_helper_sha256": "ae05c724ab69b8bb2c794bf03216f82fd68e0cc608e02d57d07d5af799021bfe",
+  "database_backup_sha256": "9e068b5624d3d4a2a6d1c192682c9e210a73cf3e1c1b18d3e0b26fdbb86e4eaf",
+  "configuration_backup_verified": true,
+  "migrations_unchanged": true,
+  "cloud_status": "disabled",
+  "account_ready": false,
+  "local": {
+    "passed": 189,
+    "scope": "isolated PostgreSQL, actual Langfuse SDK with in-memory exporter, mock model HTTP, proxy regression",
+    "initial_passed": 188,
+    "ruff": "passed",
+    "application_files_verified": 197,
+    "new_sdk_packages": 12
+  },
+  "online": {
+    "public_status": {
+      "/anlan/healthz": 200,
+      "/anlan/console": 200
+    },
+    "anonymous_info_status": 401,
+    "roles": [
+      {
+        "role": "legacy",
+        "model_mode": "deepseek_live"
+      },
+      {
+        "role": "applicant",
+        "model_mode": "deepseek_live"
+      },
+      {
+        "role": "safety_manager",
+        "model_mode": "deepseek_live"
+      }
+    ],
+    "query_acceptance": {
+      "saved_query_types": [
+        "application_details",
+        "application_status",
+        "process_guidance",
+        "safety_knowledge"
+      ],
+      "private_threads": 3,
+      "cross_role_denials": 6,
+      "existing_shared_task_reads": 2,
+      "owner_only_history_status": 404,
+      "zero_write": true
+    },
+    "rows_preserved": true,
+    "ledger_unchanged": true,
+    "business_state_unchanged": true,
+    "sdk_probe": {
+      "sdk_version": "5.3.0",
+      "sdk_parent_child_export": true,
+      "session_grouping": true,
+      "raw_payloads_absent": true,
+      "cloud_status": [
+        "disabled",
+        "disabled",
+        "disabled"
+      ],
+      "mock_provider_used": true,
+      "real_cloud_requests": 0,
+      "real_model_requests": 0,
+      "business_writes": 0
+    }
+  },
+  "recovery": {
+    "initial_sdk_probe": "SDK initialization in SSH diagnostic inherited a SOCKS proxy and raised ImportError",
+    "production_proxy_env_present": false,
+    "resolution": "Explicit API and OTLP transports ignore environment proxies. Forward release r2, isolated regression passed, diagnostic process ran with production-equivalent proxy environment."
+  },
+  "limitations": [
+    "No real Langfuse Cloud project was available. No Cloud ingestion/dashboard acceptance performed.",
+    "Content upload is disabled by default. Masking rules do not recognize all sensitive business text.",
+    "Async SDK API is not used by this integration; exporter and sync API transports are explicitly configured.",
+    "Zero added real model calls and zero business writes during deployment verification."
+  ]
+}
