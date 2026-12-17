@@ -18,6 +18,7 @@ from anlan.conversation.contracts import (
     QueryWriteCandidate,
 )
 from anlan.infrastructure.budget import CONVERSATION_WORK_PACKAGE
+from anlan.infrastructure.observability import payload_view, record_event
 from anlan.llm.contracts import AnalysisFailure
 from anlan.llm.gateway import ModelGateway
 from anlan.workflows.material_contracts import FieldName, Text
@@ -130,28 +131,39 @@ def serialize_context(context: ConversationContext) -> str:
             context.history_summary.model_dump() if context.history_summary else None
         ),
     }
+    trimming = []
     while True:
         serialized = json.dumps(value, ensure_ascii=False, separators=(",", ":"))
         if len(serialized.encode()) <= _MAX_CONTEXT_BYTES:
+            record_event("context.assembly", {
+                "version": INTENT_PROMPT_VERSION, **payload_view(serialized, capture=False),
+                "messages_count": len(value["messages"]),
+                "summary_present": value["history_summary"] is not None,
+                "trimming_reasons": trimming})
             return serialized
         if len(value["messages"]) > 1:
             value["messages"].pop(0)
+            trimming.append("oldest_message")
             continue
         if value["task_projection"] is not None:
             value["task_projection"] = None
+            trimming.append("task_projection")
             continue
         summary = value["history_summary"]
         if summary is not None:
             if summary["notes"]:
                 summary["notes"].pop(0)
+                trimming.append("summary_note")
                 summary["omitted_fragments"] += 1
             else:
                 value["history_summary"] = None
+                trimming.append("empty_summary")
             continue
         pending = value["pending_intent"]
         if isinstance(pending, dict) and pending.get('collaboration'):
             # Provider context can omit a large card; the persisted command is never trimmed.
             pending['collaboration'] = None
+            trimming.append("pending_collaboration")
             continue
         fields = pending.get("fields", {}) if isinstance(pending, dict) else {}
         candidates = [(len(text.encode()), name, text) for name, text in fields.items()]
@@ -159,8 +171,10 @@ def serialize_context(context: ConversationContext) -> str:
             _, name, text = max(candidates)
             if len(text) > 1:
                 fields[name] = text[: max(1, len(text) // 2)]
+                trimming.append("pending_field_shortened")
                 continue
             fields.pop(name)
+            trimming.append("pending_field_removed")
             continue
         raise ValueError("Conversation context cannot fit the provider boundary")
 

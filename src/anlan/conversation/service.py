@@ -22,6 +22,7 @@ from anlan.conversation.contracts import (
     PendingIntent,
 )
 from anlan.conversation.policy import RouteAction, RouteDecision, decide
+from anlan.infrastructure.observability import record_event, request_trace
 from anlan.llm.conversation import (
     ConversationContext,
     VisibleMessage,
@@ -78,6 +79,16 @@ class ConversationService:
             if hasattr(self.workflow, 'validate_cached'):
                 await self.workflow.validate_cached(identity, reservation['result'])
             return self._replay_result(reservation["result"])
+        with request_trace(identity.tenant_id, identity.user_id, conversation_id,
+                           reservation["message_id"], text) as trace:
+            result = await self._process_message(
+                identity, conversation_id, reservation, text, proposal_override)
+            trace.update(output={"outcome": result.get("error_category", "completed")})
+            return result
+
+    async def _process_message(
+        self, identity, conversation_id, reservation, text, proposal_override
+    ):
         async with self.store.operation_lock(
             identity, conversation_id, reservation["message_id"]
         ):
@@ -101,7 +112,12 @@ class ConversationService:
                 raw, summarizer=getattr(models, "summarizer", None),
                 run_id=f"conversation:{reservation['message_id']}:summary",
                 context_overhead_bytes=overhead)
+            record_event("context.compaction", raw["_compaction"]["report"])
             context = self._context(raw, state, projection, collaboration_role=role)
+            record_event("context.assembly", {
+                "messages_count": len(context.messages),
+                "summary_present": context.history_summary is not None,
+                "active_task_id": raw["active_task_id"], "stage": "conversation_prepared"})
             if route is None:
                 try:
                     choice = previous_choice(raw, text) if role and not proposal_override else None
@@ -183,6 +199,10 @@ class ConversationService:
             else:
                 proposal = IntentProposal.model_validate(route["proposal"])
                 decision = RouteDecision.model_validate(route["decision"])
+            record_event("conversation.route", {
+                "intent": proposal.intent, "action": decision.action.value,
+                "active_task_id": raw["active_task_id"], "target_task_id": decision.target_task_id,
+                "query_type": decision.query_type, "business_write": decision.business_write})
             try:
                 result = await self._execute(
                     identity,

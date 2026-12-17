@@ -5,6 +5,7 @@ import json
 
 import httpx
 
+from anlan.infrastructure.observability import identifier, observation, payload_view
 from anlan.llm.contracts import AnalysisFailure
 
 
@@ -19,6 +20,24 @@ class ModelGateway:
         self.last_output_diagnostic = None
 
     async def call(self, payload: dict, parse, run_id: str):
+        with observation("model.call", as_type="generation", model=self.config.model,
+                         input=payload_view(payload),
+                         metadata={"run_ref": identifier(run_id),
+                                   "work_package": self.work_package}) as generation:
+            try:
+                result, usage, attempt = await self._call(payload, parse, run_id, generation)
+            except AnalysisFailure as exc:
+                generation.update(level="ERROR", status_message=exc.category,
+                                  metadata={"attempt_ref": identifier(self.last_attempt_id)})
+                raise
+            details = {dest: usage[src] for src, dest in (
+                ("prompt_tokens", "input"), ("completion_tokens", "output"),
+                ("total_tokens", "total")) if usage and usage.get(src) is not None}
+            generation.update(usage_details=details,
+                              metadata={"attempt_ref": identifier(attempt)})
+            return result, usage, attempt
+
+    async def _call(self, payload, parse, run_id, generation):
         self.last_attempt_id = None
         self.last_output_diagnostic = None
         if self.config.model != "deepseek-flash":
@@ -63,6 +82,7 @@ class ModelGateway:
                     self.last_output_diagnostic = "invalid_envelope"
                     raise AnalysisFailure("invalid_output")
                 raw_usage = envelope.get("usage")
+                generation.update(output=payload_view(envelope.get("choices", [])))
                 if isinstance(raw_usage, dict):
                     usage = {name: value if type(value := raw_usage.get(name)) is int
                              and value >= 0 else None for name in (

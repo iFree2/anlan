@@ -1,9 +1,11 @@
 """Server-owned model composition; credentials and budget never come from HTTP."""
+import asyncio
 from contextlib import asynccontextmanager
 
 import httpx
 
 from anlan.context.conversation_summary import DeepSeekHistorySummarizer
+from anlan.infrastructure import observability
 from anlan.infrastructure.budget import CONVERSATION_WORK_PACKAGE, BudgetLedger
 from anlan.interfaces.runtime import postgres_service
 from anlan.llm.config import ModelConfig
@@ -35,6 +37,15 @@ class ServiceModels:
 
     @asynccontextmanager
     async def lifespan(self):
+        observability.configure_from_env()
+        try:
+            async with self._lifespan():
+                yield
+        finally:
+            await asyncio.to_thread(observability.shutdown)
+
+    @asynccontextmanager
+    async def _lifespan(self):
         if not self.live:
             yield
             return
@@ -76,7 +87,8 @@ class ServiceModels:
 
     async def public_info(self):
         value = {"material_mode": self.material_mode, "model_mode": self.model_mode,
-                 "model": self.config.model if self.live else None}
+                 "model": self.config.model if self.live else None,
+                 "observability": observability.status()}
         if self.live:
             try:
                 budget = await self.ledger.snapshot()

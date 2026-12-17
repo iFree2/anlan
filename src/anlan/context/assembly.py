@@ -8,6 +8,7 @@ from collections import Counter
 from datetime import datetime
 
 from anlan.common.models import Identity
+from anlan.infrastructure.observability import record_event
 from anlan.memory.contracts import PREFERENCES
 
 CONTEXT_VERSION = "review-context-v2"
@@ -128,6 +129,10 @@ def build_context(identity: Identity, snapshot: dict, observations: list[dict], 
         include("history", str(index), "history", summary,
                 None if isinstance(summary, str) and len(summary) <= 1000 else "invalid")
     result = messages()
+    record_event("review.context", {
+        "version": CONTEXT_VERSION, "bytes_used": size(), "budget_bytes": budget_bytes,
+        "sha256": hashlib.sha256(encoded(result).encode("utf-8")).hexdigest(),
+        "decisions": decisions})
     return {"version": CONTEXT_VERSION, "messages": result, "bytes_used": size(),
             "budget_bytes": budget_bytes, "budget_unit": "serialized_messages_utf8_bytes",
             "sha256": hashlib.sha256(encoded(result).encode("utf-8")).hexdigest(),

@@ -15,6 +15,7 @@ from anlan.business_query.contracts import (
 )
 from anlan.business_query.references import Reference
 from anlan.common.errors import AccessDenied
+from anlan.infrastructure.observability import record_event
 from anlan.knowledge.tool import UnavailableKnowledgeStore, query_knowledge
 from anlan.workflows.material_contracts import LABELS
 
@@ -76,11 +77,18 @@ class BusinessQueryService:
         if reference is not None:
             items, truncated = await self.workflow.application_index(actor)
             matches = reference.matches(items, order)
+            record_event("query.resolve", {"match_count": len(matches),
+                                          "candidate_count": len(items), "truncated": truncated,
+                                          "active_task_id": active_task_id})
             if len(matches) != 1 or (truncated and reference.ordinal is None):
                 return self._choices(matches if matches and not truncated else items,
                                      truncated=truncated)
             matched = matches[0]
             target = matched["task_id"]
+        record_event("query.target", {"query_type": query_type, "target_task_id": target,
+                                     "active_task_id": active_task_id,
+                                     "selection_method": "reference" if matched else
+                                     "explicit" if explicit_task_id else "active"})
         if target is None:
             return await self._selection_answer(actor)
         for _ in range(2):
