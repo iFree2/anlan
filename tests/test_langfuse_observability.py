@@ -195,3 +195,25 @@ def test_invalid_base_url_does_not_break_startup(monkeypatch):
     monkeypatch.setenv("LANGFUSE_PUBLIC_KEY", "pk-lf-fake")
     monkeypatch.setenv("LANGFUSE_SECRET_KEY", "sk-lf-fake")
     assert obs.configure_from_env()["status"] == "configuration_invalid"
+
+
+def test_sdk_transports_ignore_inherited_proxy_settings(monkeypatch):
+    import langfuse
+
+    obs = module()
+    captured = {}
+    def factory(**kw):
+        captured.update(kw)
+        return Client()
+    monkeypatch.setattr(langfuse, "Langfuse", factory)
+    monkeypatch.setenv("ANLAN_LANGFUSE_ENABLED", "true")
+    monkeypatch.setenv("LANGFUSE_BASE_URL", "https://cloud.langfuse.com")
+    monkeypatch.setenv("LANGFUSE_PUBLIC_KEY", "pk-lf-fake")
+    monkeypatch.setenv("LANGFUSE_SECRET_KEY", "sk-lf-fake")
+    monkeypatch.setenv("all_proxy", "socks5://127.0.0.1:1")
+    assert obs.configure_from_env()["status"] == "configured"
+    assert captured.get("httpx_client") is not None
+    assert captured["httpx_client"]._trust_env is False
+    assert captured.get("span_exporter") is not None
+    assert all(not c.trust_env for c in obs._transports if hasattr(c, "trust_env"))
+    obs.shutdown()

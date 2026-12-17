@@ -1,5 +1,6 @@
 """Langfuse adapter with explicit configuration, bounded capture and isolated request context."""
 
+import base64
 import hashlib
 import json
 import os
@@ -9,6 +10,7 @@ from contextvars import ContextVar
 from urllib.parse import urlsplit
 
 _client = None
+_transports = []
 _status = {"backend": "langfuse", "status": "disabled"}
 _override = ContextVar("anlan_langfuse_override", default=...)
 _correlation = ContextVar("anlan_observation_correlation", default=None)
@@ -161,7 +163,7 @@ def record_event(name, metadata):
 
 def configure_from_env():
     global _client, _status
-    _client = None
+    shutdown()
     _status = {"backend": "langfuse", "status": "disabled"}
     if os.environ.get("ANLAN_LANGFUSE_ENABLED", "").lower() != "true":
         return dict(_status)
@@ -181,14 +183,35 @@ def configure_from_env():
         _status["status"] = "configuration_invalid"
         return dict(_status)
     try:
+        import httpx
+        import requests
         from langfuse import Langfuse
         from langfuse.span_filter import is_langfuse_span
+        from opentelemetry.exporter.otlp.proto.http.trace_exporter import OTLPSpanExporter
+
+        api = httpx.Client(trust_env=False, timeout=3, follow_redirects=False)
+        session = requests.Session()
+        session.trust_env = False
+        _transports.extend((api, session))
+        headers = {
+            "Authorization": "Basic " + base64.b64encode(
+                f"{keys[1]}:{keys[2]}".encode()).decode("ascii"),
+            "x-langfuse-public-key": keys[1],
+            "x-langfuse-sdk-name": "python",
+            "x-langfuse-sdk-version": "5.3.0",
+            "x-langfuse-ingestion-version": "4",
+        }
+        exporter = OTLPSpanExporter(
+            endpoint=keys[0].rstrip("/") + "/api/public/otel/v1/traces",
+            headers=headers, timeout=3, session=session)
 
         _client = Langfuse(base_url=keys[0].rstrip("/"), public_key=keys[1], secret_key=keys[2],
                            debug=False, timeout=3, flush_at=20, flush_interval=5,
-                           environment="production", should_export_span=is_langfuse_span)
+                           environment="production", should_export_span=is_langfuse_span,
+                           httpx_client=api, span_exporter=exporter)
         _status["status"] = "configured"
     except Exception:
+        shutdown()
         _status["status"] = "initialization_failed"
     return dict(_status)
 
@@ -203,5 +226,10 @@ def shutdown():
     if client:
         try:
             client.shutdown()
+        except Exception:
+            pass
+    while _transports:
+        try:
+            _transports.pop().close()
         except Exception:
             pass
