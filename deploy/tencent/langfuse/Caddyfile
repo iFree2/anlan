@@ -1,0 +1,13 @@
+{
+  servers {
+    protocols h1 h2
+  }
+}
+langfuse.115.159.157.65.sslip.io {
+  handle /langfuse/* {
+    reverse_proxy minio:9000
+  }
+  handle {
+    reverse_proxy langfuse-web:3000
+  }
+}

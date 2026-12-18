@@ -1,0 +1,41 @@
+{
+  "date": "2026-12-18",
+  "host": "115.159.157.65",
+  "deployment_root": "/opt/langfuse",
+  "project_id": "anlan2",
+  "version": "4.101.0",
+  "sdk_version": "5.3.0",
+  "health_status": "OK",
+  "component_health": "web, worker, postgres, redis, clickhouse, minio healthy; caddy running",
+  "images_digest_pinned": true,
+  "private_credentials_saved": true,
+  "api_auth_status": 200,
+  "otlp_ingestion_status": 200,
+  "smoke": {
+    "status": 200,
+    "observations": 2,
+    "names": [
+      "conversation.request",
+      "selfhost.synthetic.generation"
+    ],
+    "trace_match": true
+  },
+  "trace_id": "75f51700821daa76a31f8f9c6f58cf6d",
+  "real_model_requests": 0,
+  "planned_https_base_url": "https://langfuse.115.159.157.65.sslip.io",
+  "public_https_verified": false,
+  "blocker": "Inbound TCP 80/443 unreachable from external clients and ACME validation; owner security-group action pending",
+  "anlan_reporting_enabled": false,
+  "capacity": "4 vCPU, approximately 4 GiB RAM; per-service memory caps, 2 GiB swap; low-volume validation only",
+  "initial_state": "No containers, no images, empty /opt/langfuse",
+  "recovery_notes": [
+    "Docker Hub DNS/connectivity failed; configured Tencent registry mirror and used upstream cgr.dev MinIO image.",
+    "Adjusted ClickHouse background/global thread pool settings for startup.",
+    "Set HOSTNAME=0.0.0.0 for web and worker and used documented wget health checks."
+  ],
+  "limitations": [
+    "Public DNS uses sslip.io and requires ports 80/443 to obtain a trusted TLS certificate.",
+    "No HA or production-load acceptance.",
+    "No application traffic exported from existing Anlan deployment."
+  ]
+}
