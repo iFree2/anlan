@@ -15,3 +15,11 @@
 配置见 [部署模板](../../deploy/tencent/langfuse/compose.yaml)，去敏结果见 [验证证据](evidence/2026-12-18-tencent-langfuse.json)。继续完成的步骤为放行端口、确认可信证书和公网健康、验证跨服务器 SDK 上报，再按既有发布约定启用安澜的元数据采集。
 
 依据包括 [官方 Compose](https://github.com/langfuse/langfuse/blob/main/docker-compose.yml)、[初始化参数](https://langfuse.com/self-hosting/administration/headless-initialization) 和 [健康检查](https://langfuse.com/self-hosting/configuration/health-readiness-endpoints)。
+
+公网补验已完成。控制台确认目标为上海轻量应用服务器 lhins-8o519qmk，新增 IPv4 来源 0.0.0.0/0、TCP 80/443 允许规则已显示在防火墙列表，其他规则保持。
+
+原临时 sslip.io 域名的 ACME 验证返回连接重置及 DNSPod 拦截页响应。已将 Caddy 更新并固定为 2.11.9，申请受信任的 Let’s Encrypt IP 证书，最终入口改为 https://115.159.157.65，登录回调及媒体地址同步更新。已配置持久化证书存储和自动续期。IP 证书采用 shortlived profile，依据见 [Let’s Encrypt 官方说明](https://letsencrypt.org/2026/01/15/6day-and-ip-general-availability)。
+
+阿里云服务器跨主机验证得到 HTTP 308 跳转至 HTTPS、HTTPS 首页 200、健康接口 200，curl ssl_verify_result 为 0。使用 certifi 受信任根验证证书，签发者为 Let’s Encrypt YE1，SAN 为 IP Address 115.159.157.65，有效期至 2026-12-25 06:29:40 UTC。使用现有安澜适配器经公网 HTTPS 鉴权成功，发送合成追踪后，通过 v2 Observations API 查到两条同 Trace 记录。未调用真实模型，安澜既有业务上报仍关闭。
+
+本地私有 selfhost.env 和 access.private.json 已更新为最终 HTTPS IP 地址，密钥未进入公共记录。前文关于端口阻塞的描述为初次部署时状态，以本段补验及 JSON 证据中的 public_https_verified 为准。

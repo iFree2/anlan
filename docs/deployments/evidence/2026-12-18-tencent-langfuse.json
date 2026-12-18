@@ -23,19 +23,104 @@
   "trace_id": "75f51700821daa76a31f8f9c6f58cf6d",
   "real_model_requests": 0,
   "planned_https_base_url": "https://langfuse.115.159.157.65.sslip.io",
-  "public_https_verified": false,
-  "blocker": "Inbound TCP 80/443 unreachable from external clients and ACME validation; owner security-group action pending",
+  "public_https_verified": true,
+  "blocker": null,
   "anlan_reporting_enabled": false,
   "capacity": "4 vCPU, approximately 4 GiB RAM; per-service memory caps, 2 GiB swap; low-volume validation only",
   "initial_state": "No containers, no images, empty /opt/langfuse",
   "recovery_notes": [
     "Docker Hub DNS/connectivity failed; configured Tencent registry mirror and used upstream cgr.dev MinIO image.",
     "Adjusted ClickHouse background/global thread pool settings for startup.",
-    "Set HOSTNAME=0.0.0.0 for web and worker and used documented wget health checks."
+    "Set HOSTNAME=0.0.0.0 for web and worker and used documented wget health checks.",
+    "Confirmed Lighthouse IPv4 TCP 80/443 allow rule. The former sslip.io certificate validation failed with connection resets/DNSPod block responses. Upgraded Caddy to 2.11.9 and obtained a trusted Let's Encrypt IP certificate; switched application public URLs to the HTTPS IP endpoint."
   ],
   "limitations": [
-    "Public DNS uses sslip.io and requires ports 80/443 to obtain a trusted TLS certificate.",
     "No HA or production-load acceptance.",
-    "No application traffic exported from existing Anlan deployment."
-  ]
+    "No application traffic exported from existing Anlan deployment.",
+    "Uses a trusted short-lived IP certificate with automatic renewal; live Anlan reporting remains disabled."
+  ],
+  "https_base_url": "https://115.159.157.65",
+  "firewall": {
+    "source": "0.0.0.0/0",
+    "protocol": "TCP",
+    "ports": [
+      80,
+      443
+    ],
+    "policy": "ALLOW",
+    "confirmed_in_console": true
+  },
+  "public_validation": {
+    "https_base_url": "https://115.159.157.65",
+    "instance_id": "lhins-8o519qmk",
+    "region": "ap-shanghai",
+    "firewall": {
+      "source": "0.0.0.0/0",
+      "protocol": "TCP",
+      "ports": [
+        80,
+        443
+      ],
+      "policy": "ALLOW",
+      "confirmed_in_console": true
+    },
+    "certificate": {
+      "tls_verified": true,
+      "issuer": [
+        [
+          [
+            "countryName",
+            "US"
+          ]
+        ],
+        [
+          [
+            "organizationName",
+            "Let's Encrypt"
+          ]
+        ],
+        [
+          [
+            "commonName",
+            "YE1"
+          ]
+        ]
+      ],
+      "subject_alt_name": [
+        [
+          "IP Address",
+          "115.159.157.65"
+        ]
+      ],
+      "not_before": "Dec 18 14:29:41 2026 GMT",
+      "not_after": "Dec 25 06:29:40 2026 GMT",
+      "certificate_sha256": "db6f1de8412390bb9f0e162748abf913f668f45c4d85866e0a5fe4dd304ea581"
+    },
+    "public_check": {
+      "homepage_status": 200,
+      "health_status": 200,
+      "server_version": "4.101.0",
+      "auth_status": 200,
+      "trace_id": "65d97d56bec6364cef48896059a79fb0",
+      "sdk_auth_check": true,
+      "tls_verification_enabled": true,
+      "real_model_requests": 0
+    },
+    "readback": {
+      "status": 200,
+      "observations": 2,
+      "names": [
+        "public-tls.synthetic.generation",
+        "conversation.request"
+      ],
+      "trace_match": true
+    },
+    "http_redirect_status": 308,
+    "https_homepage_status": 200,
+    "ssl_verify_result": 0,
+    "caddy_version": "2.11.9",
+    "caddy_image": "caddy@sha256:003a97808e781aa9f7e75cc2f43d34d461099031faf5e20faefb9f61126836f0",
+    "automatic_renewal_configured": true,
+    "anlan_reporting_enabled": false
+  }
 }

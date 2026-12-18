@@ -12,7 +12,7 @@ services:
       clickhouse:
         condition: service_healthy
     environment:
-      NEXTAUTH_URL: https://langfuse.115.159.157.65.sslip.io
+      NEXTAUTH_URL: https://115.159.157.65
       DATABASE_URL: postgresql://postgres:${POSTGRES_PASSWORD}@postgres:5432/postgres
       SALT: ${SALT}
       ENCRYPTION_KEY: ${ENCRYPTION_KEY}
@@ -137,7 +137,7 @@ services:
     restart: unless-stopped
     depends_on: *id001
     environment:
-      NEXTAUTH_URL: https://langfuse.115.159.157.65.sslip.io
+      NEXTAUTH_URL: https://115.159.157.65
       DATABASE_URL: postgresql://postgres:${POSTGRES_PASSWORD}@postgres:5432/postgres
       SALT: ${SALT}
       ENCRYPTION_KEY: ${ENCRYPTION_KEY}
@@ -174,7 +174,7 @@ services:
       LANGFUSE_S3_MEDIA_UPLOAD_REGION: ${LANGFUSE_S3_MEDIA_UPLOAD_REGION:-auto}
       LANGFUSE_S3_MEDIA_UPLOAD_ACCESS_KEY_ID: anlanminio
       LANGFUSE_S3_MEDIA_UPLOAD_SECRET_ACCESS_KEY: ${MINIO_ROOT_PASSWORD}
-      LANGFUSE_S3_MEDIA_UPLOAD_ENDPOINT: https://langfuse.115.159.157.65.sslip.io
+      LANGFUSE_S3_MEDIA_UPLOAD_ENDPOINT: https://115.159.157.65
       LANGFUSE_S3_MEDIA_UPLOAD_FORCE_PATH_STYLE: ${LANGFUSE_S3_MEDIA_UPLOAD_FORCE_PATH_STYLE:-true}
       LANGFUSE_S3_MEDIA_UPLOAD_PREFIX: ${LANGFUSE_S3_MEDIA_UPLOAD_PREFIX:-media/}
       LANGFUSE_S3_MEDIA_UPLOAD_REQUEST_TIMEOUT_MS: ${LANGFUSE_S3_MEDIA_UPLOAD_REQUEST_TIMEOUT_MS:-30000}
@@ -395,7 +395,7 @@ services:
     - max_connections=60
     mem_limit: 192m
   caddy:
-    image: caddy@sha256:4c6e91c6ed0e2fa03efd5b44747b625fec79bc9cd06ac5235a779726618e530d
+    image: caddy@sha256:003a97808e781aa9f7e75cc2f43d34d461099031faf5e20faefb9f61126836f0
     restart: unless-stopped
     mem_limit: 96m
     ports:

@@ -1,9 +1,16 @@
 {
+  default_sni 115.159.157.65
   servers {
     protocols h1 h2
   }
 }
-langfuse.115.159.157.65.sslip.io {
+https://115.159.157.65 {
+  tls {
+    issuer acme {
+      dir https://acme-v02.api.letsencrypt.org/directory
+      profile shortlived
+    }
+  }
   handle /langfuse/* {
     reverse_proxy minio:9000
   }
